@@ -413,10 +413,28 @@ app.post('/api/upload', upload.single('file'), (req, res) => {
         // Use plain-text parser to preserve full tracking numbers
         rows = parsePlainText(req.file.path);
       } else {
-        const wb   = XLSX.readFile(req.file.path, { type: 'file', raw: false });
-        const sheet = wb.Sheets[wb.SheetNames[0]];
-        const raw   = XLSX.utils.sheet_to_json(sheet, { defval: '' });
-        rows = raw.map(r => Object.fromEntries(Object.entries(r).map(([k,v]) => [k.trim(), v])));
+        // Peek at sheet name, then read ONLY that sheet with minimal options
+        const peekWb  = XLSX.readFile(req.file.path, { bookSheets: true });
+        const sheetName = peekWb.SheetNames[0];
+        const wb   = XLSX.readFile(req.file.path, {
+          sheets: sheetName, raw: true,
+          cellFormula: false, cellHTML: false, cellNF: false, cellText: false,
+        });
+        const sheet = wb.Sheets[sheetName];
+        const raw   = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: true });
+        // Trim header keys once upfront instead of per-row
+        if (raw.length) {
+          const keys = Object.keys(raw[0]);
+          const trimmedKeys = keys.map(k => k.trim());
+          const needsTrim = keys.some((k, i) => k !== trimmedKeys[i]);
+          rows = needsTrim ? raw.map(r => {
+            const out = {};
+            keys.forEach((k, i) => { out[trimmedKeys[i]] = r[k]; });
+            return out;
+          }) : raw;
+        } else {
+          rows = raw;
+        }
       }
       console.log(`[${jobId}] rows=${rows.length} (${ext})`);
 
@@ -710,10 +728,19 @@ app.post('/api/upload-addresses', upload.single('file'), (req, res) => {
     if (ext === '.txt' || ext === '.tsv' || ext === '.csv') {
       rows = parsePlainText(req.file.path);
     } else {
-      const wb    = XLSX.readFile(req.file.path, { type: 'file', raw: false });
-      const sheet = wb.Sheets[wb.SheetNames[0]];
-      const raw   = XLSX.utils.sheet_to_json(sheet, { defval: '' });
-      rows = raw.map(r => Object.fromEntries(Object.entries(r).map(([k,v]) => [k.trim(), v])));
+      const peekWb = XLSX.readFile(req.file.path, { bookSheets: true });
+      const sName  = peekWb.SheetNames[0];
+      const wb     = XLSX.readFile(req.file.path, {
+        sheets: sName, raw: true,
+        cellFormula: false, cellHTML: false, cellNF: false, cellText: false,
+      });
+      const sheet = wb.Sheets[sName];
+      const raw   = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: true });
+      if (raw.length) {
+        const keys = Object.keys(raw[0]), trimmedKeys = keys.map(k => k.trim());
+        const needsTrim = keys.some((k, i) => k !== trimmedKeys[i]);
+        rows = needsTrim ? raw.map(r => { const o = {}; keys.forEach((k,i) => { o[trimmedKeys[i]] = r[k]; }); return o; }) : raw;
+      } else { rows = raw; }
     }
 
     let updated = 0, created = 0;
