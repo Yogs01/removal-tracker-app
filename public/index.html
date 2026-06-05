@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
 <title>Removal Shipment Tracker</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚚</text></svg>"/>
+<!-- Pre-connect to carrier tracking sites so link clicks open faster -->
+<link rel="preconnect" href="https://www.ups.com"/>
+<link rel="preconnect" href="https://tools.usps.com"/>
+<link rel="preconnect" href="https://track.amazon.com"/>
+<link rel="dns-prefetch" href="https://www.ups.com"/>
+<link rel="dns-prefetch" href="https://tools.usps.com"/>
+<link rel="dns-prefetch" href="https://track.amazon.com"/>
 <style>
 :root{
   --bg:#f8f9fb;--white:#fff;--border:#e8eaed;--text:#111827;--muted:#6b7280;
@@ -463,7 +470,9 @@ async function populateAddrDropdowns() {
   if (window._addrDropdownsLoaded) return;
   window._addrDropdownsLoaded = true;
   try {
-    const d = await fetch('/api/dropdown-options').then(r=>r.json());
+    // Use cached dropdown data if already loaded by FNSKU tab
+    const d = window._dropdownCache || await fetch('/api/dropdown-options').then(r=>r.json());
+    window._dropdownCache = d;
     const selAddr  = document.getElementById('addrSearch');
     const selOrder = document.getElementById('addrOrderId');
     d.addresses.forEach(addr => {
@@ -680,7 +689,8 @@ async function populateFnskuDropdowns() {
   if (window._fnskuDropdownsLoaded) return;
   window._fnskuDropdownsLoaded = true;
   try {
-    const d = await fetch('/api/dropdown-options').then(r=>r.json());
+    const d = window._dropdownCache || await fetch('/api/dropdown-options').then(r=>r.json());
+    window._dropdownCache = d;
     const selOrder = document.getElementById('fnskuOrderId');
     const selAddr  = document.getElementById('fnskuAddr');
     d.orderIds.forEach(id => {

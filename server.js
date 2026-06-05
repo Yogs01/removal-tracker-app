@@ -1,16 +1,44 @@
-const express = require('express');
-const multer  = require('multer');
-const XLSX    = require('xlsx');
-const crypto  = require('crypto');
-const path    = require('path');
-const fs      = require('fs');
-const db      = require('./db');
+const express        = require('express');
+const multer         = require('multer');
+const XLSX           = require('xlsx');
+const crypto         = require('crypto');
+const path           = require('path');
+const fs             = require('fs');
+const zlib           = require('zlib');
+const db             = require('./db');
 
 const app  = express();
 const PORT = process.env.PORT || 3003;
 
+// ─── Compression middleware (gzip all API + HTML responses) ──────────────────
+app.use((req, res, next) => {
+  const ae = req.headers['accept-encoding'] || '';
+  if (!ae.includes('gzip')) return next();
+  const orig = res.json.bind(res);
+  res.json = (data) => {
+    const buf = Buffer.from(JSON.stringify(data));
+    zlib.gzip(buf, (err, compressed) => {
+      if (err) return orig(data);
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.end(compressed);
+    });
+  };
+  next();
+});
+
 app.use(express.json({ limit: '50mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
+// Static files with caching: HTML=no-cache, assets=1 day
+app.use(express.static(path.join(__dirname, 'public'), {
+  setHeaders(res, filePath) {
+    if (filePath.endsWith('.html')) {
+      res.setHeader('Cache-Control', 'no-cache');
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=86400'); // 1 day for CSS/JS
+    }
+  }
+}));
 
 const upload = multer({
   dest: process.env.UPLOADS_PATH || path.join(__dirname, 'uploads'),
@@ -822,45 +850,57 @@ app.get('/api/addresses', (req, res) => {
     params.push(`%${fnsku}%`);
   }
 
-  // Query removal_orders only (no JOIN) to avoid row multiplication on SUM
+  // Main address aggregation
   const rows = db.prepare(`
     SELECT
       o.shipping_address,
-      COUNT(DISTINCT o.order_id)           as order_count,
-      COALESCE(SUM(o.addr_shipped_qty),  0) as total_units,
-      COALESCE(SUM(o.addr_requested_qty),0) as total_requested
+      COUNT(DISTINCT o.order_id)            AS order_count,
+      COALESCE(SUM(o.addr_shipped_qty),  0) AS total_units,
+      COALESCE(SUM(o.addr_requested_qty),0) AS total_requested
     FROM removal_orders o
     ${where}
     GROUP BY o.shipping_address
     ORDER BY total_units DESC
   `).all(...params);
 
-  // For each address, get package count + per-order breakdown separately
-  const pkgStmt = db.prepare(`
-    SELECT COUNT(DISTINCT s.tracking_number) as n
+  if (!rows.length) return res.json([]);
+
+  // Collect all addresses in one shot — avoids N+1 queries
+  const addrList = rows.map(r => r.shipping_address);
+  const inClause = addrList.map(() => '?').join(',');
+
+  // Package counts per address in ONE query
+  const pkgCounts = {};
+  db.prepare(`
+    SELECT o.shipping_address, COUNT(DISTINCT s.tracking_number) AS n
     FROM removal_shipments s
     JOIN removal_orders o ON s.order_id = o.order_id
-    WHERE o.shipping_address = ?
-  `);
+    WHERE o.shipping_address IN (${inClause})
+    GROUP BY o.shipping_address
+  `).all(...addrList).forEach(r => { pkgCounts[r.shipping_address] = r.n; });
 
-  const ordersStmt = db.prepare(`
-    SELECT o.order_id,
-      o.addr_shipped_qty   as units,
-      o.addr_requested_qty as requested,
-      o.order_status,
-      o.status,
-      o.updated_at         as request_date,
+  // All orders for all addresses in ONE query, then group in JS
+  const ordersByAddr = {};
+  db.prepare(`
+    SELECT o.order_id, o.shipping_address,
+      o.addr_shipped_qty   AS units,
+      o.addr_requested_qty AS requested,
+      o.order_status, o.status,
+      o.updated_at         AS request_date,
       (SELECT COUNT(DISTINCT tracking_number)
-       FROM removal_shipments WHERE order_id = o.order_id) as packages
+       FROM removal_shipments WHERE order_id = o.order_id) AS packages
     FROM removal_orders o
-    WHERE o.shipping_address = ? AND o.order_id != ''
+    WHERE o.shipping_address IN (${inClause}) AND o.order_id != ''
     ORDER BY o.updated_at DESC
-  `);
+  `).all(...addrList).forEach(r => {
+    if (!ordersByAddr[r.shipping_address]) ordersByAddr[r.shipping_address] = [];
+    ordersByAddr[r.shipping_address].push(r);
+  });
 
   const result = rows.map(r => ({
     ...r,
-    package_count: pkgStmt.get(r.shipping_address)?.n || 0,
-    orders: ordersStmt.all(r.shipping_address),
+    package_count: pkgCounts[r.shipping_address] || 0,
+    orders: ordersByAddr[r.shipping_address] || [],
   }));
 
   res.json(result);
