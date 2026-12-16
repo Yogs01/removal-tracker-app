@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="theme.js"></script>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
 <title>Removal Shipment Tracker</title>
@@ -163,6 +164,27 @@ tr:hover td{background:var(--bg)}
 /* toast */
 .toast{position:fixed;bottom:24px;right:24px;background:#1f2937;color:#fff;padding:12px 20px;border-radius:8px;font-size:13px;font-weight:500;z-index:999;opacity:0;transition:opacity .3s;pointer-events:none}
 .toast.show{opacity:1}
+
+/* ── Light / dark view toggle ── */
+.theme-toggle{cursor:pointer;font:inherit;font-size:13px;border-radius:7px;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:var(--white);color:var(--text);border:1px solid var(--border)}
+.theme-toggle:hover{background:var(--light)}
+html[data-theme="dark"]{
+  --bg:#0f1115;--white:#171a21;--border:#262a33;--text:#e5e7eb;--muted:#9aa3b2;--light:#1f232b;
+  --accent:#6366f1;--green:#22c55e;--yellow:#eab308;--orange:#fb923c;--red:#f87171;--red-bg:#2a1517;--red-border:#5b2327;
+  color-scheme:dark;
+}
+html[data-theme="dark"] .m-purple .metric-val{color:#a78bfa}
+html[data-theme="dark"] .badge-green,html[data-theme="dark"] .ts-delivered,html[data-theme="dark"] .carrier-usps{background:#12301d;color:#86efac}
+html[data-theme="dark"] .badge-red,html[data-theme="dark"] .ts-exception{background:#341517;color:#fca5a5}
+html[data-theme="dark"] .badge-blue,html[data-theme="dark"] .ts-ofd{background:#241a3a;color:#c4b5fd}
+html[data-theme="dark"] .badge-orange,html[data-theme="dark"] .carrier-amazon{background:#33200f;color:#fdba74}
+html[data-theme="dark"] .badge-yellow,html[data-theme="dark"] .ts-transit{background:#2e2709;color:#facc15}
+html[data-theme="dark"] .carrier-ups{background:#10243d;color:#93c5fd}
+html[data-theme="dark"] .detail-row td{background:#13161c!important}
+html[data-theme="dark"] .upload-zone:hover,html[data-theme="dark"] .upload-zone.drag{background:#1c1b33}
+html[data-theme="dark"] [style*="background:#f"],html[data-theme="dark"] [style*="background: #f"],
+html[data-theme="dark"] [style*="background:#fff"],html[data-theme="dark"] [style*="background:white"]{background:#1f232b!important}
+html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{background:var(--white);color:var(--text);border-color:var(--border)}
 </style>
 </head>
 <body>
