@@ -1,0 +1,129 @@
+/* ==========================================================================
+   Shared design layer (loaded last). Visual only: colors, type, spacing.
+   Neutral surfaces, one accent (blue), text-colored numbers, colour only
+   where it carries meaning (good / bad change, status).
+   ========================================================================== */
+
+:root {
+  /* sidebar apps (returns, reimbursements) */
+  --brand: #257de0; --brand-dark: #1b64be;
+  --bg: #f7f7f8; --card-bg: #ffffff;
+  --text: #191919; --text-muted: #666666; --border: #e7e7e7;
+  --sidebar-bg: #fbfbfc; --sidebar-text: #4a4a4a; --sidebar-active: #257de0;
+  --blue: #257de0;
+  /* top-nav apps (removals, inventory aging) */
+  --white: #ffffff; --muted: #666666; --light: #f2f2f3; --accent: #257de0;
+  --faint: #9c9c9c; --line: #efefef;
+  /* meaning */
+  --green: #006c10; --good: #006c10; --red: #c62828; --bad: #c62828;
+  --orange: #b85a12; --yellow: #8a6200;
+  --red-bg: #fdf2f2; --red-border: #f3caca;
+  /* data series, fixed order */
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+  --hover: #f4f6f9; --chip: #f0f0f1; --radius: 10px;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+html[data-theme="dark"] {
+  --brand: #338ced; --brand-dark: #6aabf1;
+  --bg: #0f0f10; --card-bg: #191919;
+  --text: #efefef; --text-muted: #9c9c9c; --border: #2c2c2c;
+  --sidebar-bg: #141414; --sidebar-text: #bdbdbd; --sidebar-active: #338ced;
+  --blue: #338ced;
+  --white: #191919; --muted: #9c9c9c; --light: #222222; --accent: #338ced;
+  --faint: #7a7a7a; --line: #262626;
+  --green: #53c556; --good: #53c556; --red: #eb6263; --bad: #eb6263;
+  --orange: #f0a060; --yellow: #e0b040;
+  --red-bg: #2a1515; --red-border: #5a2626;
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+  --hover: #202020; --chip: #262626;
+}
+
+/* ── type ─────────────────────────────────────────────────────────────── */
+body { font-family: var(--font) !important; background: var(--bg); color: var(--text);
+       -webkit-font-smoothing: antialiased; }
+table, .num, td, .text-right { font-variant-numeric: tabular-nums; }
+
+/* ── sidebar (returns, reimbursements) ────────────────────────────────── */
+.sidebar { background: var(--sidebar-bg) !important; color: var(--sidebar-text);
+           border-right: 1px solid var(--border); }
+.sidebar-logo { border-bottom-color: var(--border) !important; }
+.sidebar-logo .logo-title { color: var(--text) !important; font-weight: 700; letter-spacing: -.01em; }
+.sidebar-logo .logo-sub { color: var(--text-muted) !important; }
+.nav-item { color: var(--sidebar-text) !important; border-left-color: transparent; border-radius: 0 6px 6px 0; }
+.nav-item svg { opacity: .7; }
+.nav-item:hover { background: rgba(0,0,0,.04) !important; color: var(--text) !important; }
+.nav-item.active { background: rgba(37,125,224,.08) !important; color: var(--brand) !important;
+                   border-left-color: var(--brand) !important; font-weight: 600; }
+.nav-item.active svg { opacity: 1; }
+html[data-theme="dark"] .nav-item:hover { background: rgba(255,255,255,.05) !important; }
+html[data-theme="dark"] .nav-item.active { background: rgba(51,140,237,.12) !important; }
+.theme-toggle-sidebar { background: transparent !important; color: var(--text-muted) !important;
+                        border: 1px solid var(--border) !important; }
+.theme-toggle-sidebar:hover { background: var(--hover) !important; color: var(--text) !important; }
+
+.topbar { background: var(--card-bg) !important; border-bottom: 1px solid var(--border) !important; box-shadow: none !important; }
+.topbar h1 { font-size: 17px; font-weight: 650; letter-spacing: -.01em; color: var(--text); }
+
+/* ── cards ────────────────────────────────────────────────────────────── */
+.stat-card, .card, .period-card, .chart-card, .table-card, .metric, .pc-card, .kn-card {
+  background: var(--card-bg) !important; border: 1px solid var(--border) !important;
+  box-shadow: none !important; border-radius: var(--radius) !important;
+}
+.period-card { border-top: 1px solid var(--border) !important; }
+.card-header { border-bottom-color: var(--border) !important; font-size: 13.5px; font-weight: 650; color: var(--text); }
+
+/* numbers are text, not decoration */
+.stat-card .value, .stat-card .value.green, .stat-card .value.red, .stat-card .value.brand,
+.p-net, .rate-val, .metric-val, .m-green .metric-val, .m-blue .metric-val,
+.m-orange .metric-val, .m-purple .metric-val { color: var(--text) !important; }
+.stat-card .value, .p-net, .pc-big { letter-spacing: -.02em; }
+.stat-card .label, .rate-label, .metric-label, .pc-label { color: var(--text-muted); }
+.p-label { color: var(--text) !important; }
+.p-rate { background: var(--bg) !important; }
+
+/* change indicators: coloured text only, no tinted boxes */
+.chg { background: transparent !important; padding-left: 0 !important; padding-right: 0 !important; }
+.chg.up { color: var(--green) !important; } .chg.down { color: var(--red) !important; }
+.chg.flat { color: var(--text-muted) !important; }
+.amount-positive { color: var(--text) !important; }
+.amount-negative { color: var(--red) !important; }
+
+/* ── tables ───────────────────────────────────────────────────────────── */
+thead th { background: transparent !important; color: var(--text-muted) !important;
+           font-size: 11px !important; font-weight: 600 !important; text-transform: uppercase;
+           letter-spacing: .05em; border-bottom: 1px solid var(--border) !important; }
+tbody td { border-bottom-color: var(--line, var(--border)) !important; }
+tbody tr:hover, tbody tr:hover td { background: var(--hover) !important; }
+tfoot td { background: var(--bg) !important; }
+
+/* category chips: one neutral style - the label already says what it is */
+html .reason-badge[class] { background: var(--chip) !important; color: var(--text) !important;
+  border: 1px solid var(--border); font-weight: 500; }
+html .reason-badge.badge-Reimbursement_Reversal { color: var(--red) !important; }
+
+/* ── controls ─────────────────────────────────────────────────────────── */
+.btn-primary, .upload-cta { background: var(--brand) !important; border-color: var(--brand) !important; color: #fff !important; }
+.btn-primary:hover { background: var(--brand-dark) !important; }
+.btn-outline:hover, .pagination button:hover { border-color: var(--brand) !important; color: var(--brand) !important; }
+.pagination button.active, .toggle-btn.active { background: var(--brand) !important; border-color: var(--brand) !important; color: #fff !important; }
+.filters input:focus, .filters select:focus, input:focus, select:focus, textarea:focus {
+  border-color: var(--brand) !important; outline: none; box-shadow: 0 0 0 3px rgba(37,125,224,.15); }
+.progress-bar, .step-num { background: var(--brand) !important; }
+.spinner { border-top-color: var(--brand) !important; }
+.upload-zone svg { color: var(--brand) !important; }
+.upload-zone:hover, .upload-zone.drag-over, .upload-zone.drag { border-color: var(--brand) !important; background: rgba(37,125,224,.04) !important; }
+.deadline-box { background: var(--bg) !important; border-color: var(--border) !important; }
+a { color: var(--brand); }
+
+/* top nav (removals, inventory aging) */
+body > nav { background: var(--card-bg) !important; border-bottom: 1px solid var(--border) !important; box-shadow: none !important; }
+.nav-link.active { background: rgba(37,125,224,.10) !important; color: var(--accent) !important; font-weight: 600; }
+html[data-theme="dark"] .nav-link.active { background: rgba(51,140,237,.15) !important; }
+.theme-toggle:not(.theme-toggle-sidebar) { background: transparent !important; border: 1px solid var(--border) !important; color: var(--text-muted) !important; }
+
+/* bar tracks in HTML bar lists */
+.bar-track { background: var(--light) !important; border-radius: 4px; }
+.bar-fill { border-radius: 4px; }
+
+/* labels on the two lightest age-ramp steps need dark ink */
+.age-seg:nth-child(-n+2) { color: #0b2a52 !important; }

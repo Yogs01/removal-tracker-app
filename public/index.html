@@ -190,7 +190,7 @@ tr:hover td{background:var(--bg)}
 .theme-toggle{cursor:pointer;font:inherit;font-size:13px;border-radius:7px;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:var(--white);color:var(--text);border:1px solid var(--border)}
 .theme-toggle:hover{background:var(--light)}
 html[data-theme="dark"]{
-  --bg:#0f1115;--white:#171a21;--border:#262a33;--text:#e5e7eb;--muted:#9aa3b2;--light:#1f232b;
+  --bg:#0f0f10;--white:#191919;--border:#2c2c2c;--text:#e5e7eb;--muted:#9aa3b2;--light:#222222;
   --accent:#6366f1;--green:#22c55e;--yellow:#eab308;--orange:#fb923c;--red:#f87171;--red-bg:#2a1517;--red-border:#5b2327;
   color-scheme:dark;
 }
@@ -201,12 +201,13 @@ html[data-theme="dark"] .badge-blue,html[data-theme="dark"] .ts-ofd{background:#
 html[data-theme="dark"] .badge-orange,html[data-theme="dark"] .carrier-amazon{background:#33200f;color:#fdba74}
 html[data-theme="dark"] .badge-yellow,html[data-theme="dark"] .ts-transit{background:#2e2709;color:#facc15}
 html[data-theme="dark"] .carrier-ups{background:#10243d;color:#93c5fd}
-html[data-theme="dark"] .detail-row td{background:#13161c!important}
+html[data-theme="dark"] .detail-row td{background:#151515!important}
 html[data-theme="dark"] .upload-zone:hover,html[data-theme="dark"] .upload-zone.drag{background:#1c1b33}
 html[data-theme="dark"] [style*="background:#f"],html[data-theme="dark"] [style*="background: #f"],
-html[data-theme="dark"] [style*="background:#fff"],html[data-theme="dark"] [style*="background:white"]{background:#1f232b!important}
+html[data-theme="dark"] [style*="background:#fff"],html[data-theme="dark"] [style*="background:white"]{background:#222222!important}
 html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{background:var(--white);color:var(--text);border-color:var(--border)}
 </style>
+<link rel="stylesheet" href="ui.css?v=20261216c" />
 </head>
 <body>
 
@@ -941,7 +942,7 @@ async function loadStats() {
     document.getElementById('carrierBars').innerHTML = (d.byCarrier||[]).map(c =>
       `<div class="bar-row">
         <div class="bar-label">${esc(c.carrier_name)}</div>
-        <div class="bar-track"><div class="bar-fill" style="width:${(c.packages/maxPkg*100).toFixed(1)}%;background:${CARRIER_COLORS[c.carrier_name]||'#6366f1'}"></div></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${(c.packages/maxPkg*100).toFixed(1)}%;background:var(--series-1)"></div></div>
         <div class="bar-val">${fmt(c.packages)} pkg · ${fmt(c.units)} units</div>
       </div>`
     ).join('');
@@ -952,7 +953,7 @@ async function loadStats() {
     document.getElementById('dispositionBars').innerHTML = (d.byDisposition||[]).map(x =>
       `<div class="bar-row">
         <div class="bar-label">${esc(x.disposition)}</div>
-        <div class="bar-track"><div class="bar-fill" style="width:${(x.units/maxUnits*100).toFixed(1)}%;background:${DISP_COLORS[x.disposition]||'#6366f1'}"></div></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${(x.units/maxUnits*100).toFixed(1)}%;background:${x.disposition==='Unsellable'?'var(--series-2)':'var(--series-1)'}"></div></div>
         <div class="bar-val">${fmt(x.units)} units</div>
       </div>`
     ).join('');
