@@ -64,7 +64,6 @@ db.exec(`
   -- Composite: speeds up GROUP BY tracking + order join
   CREATE INDEX IF NOT EXISTS idx_ship_ord_trk  ON removal_shipments(order_id, tracking_number);
   CREATE INDEX IF NOT EXISTS idx_ord_order     ON removal_orders(order_id);
-  CREATE INDEX IF NOT EXISTS idx_ord_addr      ON removal_orders(shipping_address);
   CREATE INDEX IF NOT EXISTS idx_ts_tracking   ON tracking_status(tracking_number);
   CREATE INDEX IF NOT EXISTS idx_ts_status     ON tracking_status(status);
 `);
@@ -75,5 +74,7 @@ try { db.exec(`ALTER TABLE removal_orders ADD COLUMN order_type TEXT DEFAULT ''`
 try { db.exec(`ALTER TABLE removal_orders ADD COLUMN order_status TEXT DEFAULT ''`); } catch(_) {}
 try { db.exec(`ALTER TABLE removal_orders ADD COLUMN addr_shipped_qty INTEGER DEFAULT 0`); } catch(_) {}
 try { db.exec(`ALTER TABLE removal_orders ADD COLUMN addr_requested_qty INTEGER DEFAULT 0`); } catch(_) {}
+// Created after the migrations so a brand-new database (no shipping_address column yet) can start
+db.exec(`CREATE INDEX IF NOT EXISTS idx_ord_addr ON removal_orders(shipping_address)`);
 
 module.exports = db;

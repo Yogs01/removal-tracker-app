@@ -512,6 +512,64 @@ app.get('/api/job/:id', (req, res) => {
 });
 
 // ─── GET /api/stats ───────────────────────────────────────────────────────────
+// ─── GET /api/periods — units shipped last week / month / 3 months / 12 months ──
+// Complete calendar periods (Mon–Sun week, full months) counted back from the latest
+// shipment date in the data, each compared with the period right before it.
+// Also returns units shipped per destination address for the same periods.
+app.get('/api/periods', (req, res) => {
+  const DATE = `substr(s.shipment_date, 1, 10)`;
+  const latest = db.prepare(`SELECT MAX(${DATE}) AS d FROM removal_shipments s
+    WHERE ${DATE} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'`).get().d;
+  if (!latest) return res.json({ asOf: null, periods: [], addresses: [] });
+
+  const iso = d => d.toISOString().slice(0, 10);
+  const shift = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return iso(x); };
+  const L = new Date(latest + 'T00:00:00Z');
+  const dow = (L.getUTCDay() + 6) % 7;                       // Mon=0 … Sun=6
+  const weekEnd = dow === 6 ? latest : shift(latest, -dow - 1);
+  const weekStart = shift(weekEnd, -6);
+  const lastDay = new Date(Date.UTC(L.getUTCFullYear(), L.getUTCMonth() + 1, 0)).getUTCDate();
+  const endM = L.getUTCDate() === lastDay ? L.getUTCMonth() : L.getUTCMonth() - 1;
+  const months = (e, n) => ({ from: iso(new Date(Date.UTC(L.getUTCFullYear(), e - n + 1, 1))),
+                              to:   iso(new Date(Date.UTC(L.getUTCFullYear(), e + 1, 0))) });
+  const defs = [
+    { key: 'week',    label: 'Last week',      priorLabel: 'Prior week',      cur: { from: weekStart, to: weekEnd },
+      prev: { from: shift(weekStart, -7), to: shift(weekEnd, -7) } },
+    { key: 'month',   label: 'Last month',     priorLabel: 'Prior month',     cur: months(endM, 1),  prev: months(endM - 1, 1) },
+    { key: 'quarter', label: 'Last 3 months',  priorLabel: 'Prior 3 months',  cur: months(endM, 3),  prev: months(endM - 3, 3) },
+    { key: 'year',    label: 'Last 12 months', priorLabel: 'Prior 12 months', cur: months(endM, 12), prev: months(endM - 12, 12) },
+  ];
+  const q = db.prepare(`
+    SELECT COALESCE(SUM(s.shipped_quantity), 0) AS units,
+           COUNT(DISTINCT NULLIF(s.tracking_number, '')) AS packages,
+           COUNT(DISTINCT s.order_id) AS orders
+    FROM removal_shipments s
+    WHERE s.order_id != '' AND ${DATE} BETWEEN ? AND ?`);
+  const periods = defs.map(p => ({
+    key: p.key, label: p.label, priorLabel: p.priorLabel,
+    current: { ...p.cur, ...q.get(p.cur.from, p.cur.to) },
+    previous: { ...p.prev, ...q.get(p.prev.from, p.prev.to) },
+  }));
+
+  // Units per address for each period (one pass), plus all-time totals
+  const sel = defs.map(p => `SUM(CASE WHEN ${DATE} BETWEEN '${p.cur.from}' AND '${p.cur.to}' THEN s.shipped_quantity ELSE 0 END) AS ${p.key}`).join(',\n      ');
+  const addresses = db.prepare(`
+    SELECT COALESCE(NULLIF(TRIM(o.shipping_address), ''), '') AS address,
+      ${sel},
+      SUM(s.shipped_quantity) AS all_time,
+      COUNT(DISTINCT s.order_id) AS orders,
+      COUNT(DISTINCT NULLIF(s.tracking_number, '')) AS packages,
+      MAX(${DATE}) AS last_shipped
+    FROM removal_shipments s
+    LEFT JOIN removal_orders o ON o.order_id = s.order_id
+    WHERE s.order_id != ''
+    GROUP BY address
+    ORDER BY year DESC, all_time DESC
+  `).all();
+
+  res.json({ asOf: latest, periods, addresses });
+});
+
 app.get('/api/stats', (req, res) => {
   const totals = db.prepare(`
     SELECT
