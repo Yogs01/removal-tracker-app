@@ -96,17 +96,9 @@ function runDedup() {
     )
   `).run();
 
-  // Pass 2: remove rows where order_id + sku + tracking_number + shipment_date match
-  // (catches cases where hash differs due to minor field variation but record is the same)
-  const p2 = db.prepare(`
-    DELETE FROM removal_shipments
-    WHERE rowid NOT IN (
-      SELECT MIN(rowid) FROM removal_shipments
-      GROUP BY order_id, sku, tracking_number, shipment_date
-    )
-  `).run();
-
-  const removed = p1.changes + p2.changes;
+  // (No order+sku+tracking+date pass: Amazon lists each unit on its own line, so
+  // identical lines are real units. Uploads replace whole orders instead.)
+  const removed = p1.changes;
   if (removed > 0) console.log(`[dedup] removed ${removed} duplicate rows`);
   return removed;
 }
@@ -466,13 +458,33 @@ app.post('/api/upload', upload.single('file'), (req, res) => {
       }
       console.log(`[${jobId}] rows=${rows.length} (${ext})`);
 
-      let added = 0, skipped = 0;
+      // Amazon's shipment report is the source of truth for every order it contains:
+      // replace those orders' rows wholesale, so stale copies from older uploads
+      // (e.g. the same package stored with a different date) can't double-count.
+      // Identical lines within one file are real separate units, so each gets an
+      // occurrence number in its hash instead of being dropped.
+      let added = 0, skipped = 0, replaced = 0;
       db.transaction(rows => {
-        for (const row of rows) {
-          const r = insertShipment.run(buildRecord(row));
-          if (r.changes > 0) added++; else skipped++;
+        const recs = rows.map(buildRecord).filter(r => r.order_id);
+        const fileOrders = [...new Set(recs.map(r => r.order_id))];
+        const before = {};
+        const cnt = db.prepare('SELECT COUNT(*) n FROM removal_shipments WHERE order_id = ?');
+        const del = db.prepare('DELETE FROM removal_shipments WHERE order_id = ?');
+        for (const oid of fileOrders) { before[oid] = cnt.get(oid).n; replaced += del.run(oid).changes; }
+        const seen = {};
+        for (const rec of recs) {
+          const base = rec.row_hash;
+          seen[base] = (seen[base] || 0) + 1;
+          rec.row_hash = seen[base] === 1 ? base : hash(base, seen[base]);
+          insertShipment.run(rec);
+        }
+        const now = db.prepare('SELECT COUNT(*) n FROM removal_shipments WHERE order_id = ?');
+        for (const oid of fileOrders) {
+          const n = now.get(oid).n, b = before[oid] || 0;
+          if (n > b) added += n - b; else skipped += n;
         }
       })(rows);
+      console.log(`[${jobId}] replaced ${replaced} existing rows for orders in this file`);
 
       // Auto-create order metadata rows for new order IDs
       const orderIds = [...new Set(rows.map(r => String(r['order-id'] || r['Order ID'] || '').trim()).filter(Boolean))];
