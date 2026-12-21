@@ -834,7 +834,7 @@ app.post('/api/upload-addresses', upload.single('file'), (req, res) => {
     // Aggregate per order_id: sum shipped/requested qty, keep first address
     const orderMap = {};
     for (const row of rows) {
-      const orderId = String(row['Order ID'] || row['order-id'] || row['order_id'] || '').trim();
+      const orderId = String(row['Order ID'] || row['Removal Order ID'] || row['order-id'] || row['removal-order-id'] || row['order_id'] || '').trim();
       if (!orderId) continue;
       const addr  = String(row[' Shipping Address'] || row['Shipping Address'] || row['shipping_address'] || row['shipping-address'] || '').trim()
                       .replace(/\r\n/g, '\n').replace(/\r/g, '\n');
@@ -875,6 +875,9 @@ app.post('/api/upload-addresses', upload.single('file'), (req, res) => {
     })(orderMap);
 
     try { fs.unlinkSync(req.file.path); } catch(_) {}
+    if (!Object.keys(orderMap).length) {
+      return res.status(400).json({ error: 'No orders found. The file needs an "Order ID" (or "Removal Order ID") column and a "Shipping Address" column.' });
+    }
     res.json({ success: true, updated, created, total: Object.keys(orderMap).length });
   } catch(e) {
     try { fs.unlinkSync(req.file.path); } catch(_) {}
